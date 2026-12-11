@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>M365 গাইড চ্যাটবট</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#6b7280;--accent:#2563eb;--user:#2563eb;--bot:#fff;--border:#e5e7eb;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#181c22;--text:#e8eaed;--muted:#9aa3af;--accent:#5b8def;--user:#3b6fe0;--bot:#1f242c;--border:#2a303a;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Bengali",sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--border)}
+header h1{font-size:17px;margin:0}
+header p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+#chat{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:10px 13px;border-radius:16px;line-height:1.55;font-size:15px;white-space:pre-wrap;word-wrap:break-word}
+.bot{background:var(--bot);border:1px solid var(--border);align-self:flex-start;border-bottom-left-radius:4px}
+.me{background:var(--user);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.me img{max-width:200px;max-height:200px;border-radius:10px;display:block;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 8px}
+.chip{border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:8px 13px;font-size:14px;cursor:pointer}
+footer{background:var(--card);border-top:1px solid var(--border);padding:8px 10px}
+#preview{display:none;align-items:center;gap:8px;padding:0 4px 8px;font-size:13px;color:var(--muted)}
+#preview img{height:44px;border-radius:8px}
+#preview button{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}
+.row{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;max-height:120px;min-height:42px;padding:10px 12px;border-radius:14px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;font-size:15px}
+.ib{width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:19px;cursor:pointer;flex:none}
+.send{background:var(--accent);color:#fff;border:0}
+.ib:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<header><h1>🛠️ Microsoft 365 গাইড চ্যাটবট</h1><p>Password reset ও Partner accept — ধাপে ধাপে সাহায্য</p></header>
+<div id="chat"></div>
+<div class="chips" id="chips"></div>
+<footer>
+  <div id="preview"><img id="pimg" alt=""><span>ছবি যুক্ত হয়েছে</span><button id="premove" aria-label="সরান">✕</button></div>
+  <div class="row">
+    <button class="ib" id="attach" aria-label="ছবি দিন">📎</button>
+    <input type="file" id="file" accept="image/*" hidden>
+    <textarea id="input" rows="1" placeholder="আপনার প্রশ্ন লিখুন…"></textarea>
+    <button class="ib send" id="send" aria-label="পাঠান">➤</button>
+  </div>
+</footer>
+<script>
+// নতুন feature বাটন যোগ করতে এখানে লাইন বাড়ান
+var FEATURES = [
+  {label:"🔑 Password reset", prompt:"কাস্টমার admin হিসেবে আমি কীভাবে একজন user-এর password reset করব?"},
+  {label:"🤝 Partner accept", prompt:"Partner relationship invitation কীভাবে accept করব?"}
+];
+var chat=document.getElementById('chat'),input=document.getElementById('input'),sendBtn=document.getElementById('send'),
+    fileIn=document.getElementById('file'),preview=document.getElementById('preview'),pimg=document.getElementById('pimg');
+var history=[],pendingImage=null,busy=false;
+
+function add(role,text,imgUrl){
+  var d=document.createElement('div');d.className='msg '+(role==='user'?'me':'bot');
+  if(imgUrl){var i=document.createElement('img');i.src=imgUrl;d.appendChild(i);}
+  var s=document.createElement('span');s.textContent=text;d.appendChild(s);
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return s;
+}
+add('bot','আসসালামু আলাইকুম! 👋 আমি আপনাকে ধাপে ধাপে গাইড করব। নিচের একটি অপশন বেছে নিন, অথবা সরাসরি প্রশ্ন লিখুন। সমস্যার স্ক্রিনশট থাকলে 📎 চেপে ছবি দিতে পারেন।');
+FEATURES.forEach(function(f){var b=document.createElement('button');b.className='chip';b.textContent=f.label;b.onclick=function(){send(f.prompt)};document.getElementById('chips').appendChild(b);});
+
+document.getElementById('attach').onclick=function(){fileIn.click()};
+fileIn.onchange=function(){var f=fileIn.files[0];if(!f)return;pendingImage=f;pimg.src=URL.createObjectURL(f);preview.style.display='flex';};
+document.getElementById('premove').onclick=clearImage;
+function clearImage(){pendingImage=null;fileIn.value='';preview.style.display='none';}
+input.addEventListener('input',function(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px'});
+input.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+sendBtn.onclick=function(){send()};
+
+// ছবি ছোট করে base64 বানায় (Vercel-এর সাইজ লিমিটের জন্য)
+function toBase64(file){
+  return new Promise(function(resolve,reject){
+    var img=new Image();img.onload=function(){
+      var max=1280,s=Math.min(1,max/Math.max(img.width,img.height));
+      var c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      resolve({media_type:'image/jpeg',data:c.toDataURL('image/jpeg',0.85).split(',')[1]});
+    };img.onerror=reject;img.src=URL.createObjectURL(file);
+  });
+}
+
+async function send(preset){
+  if(busy)return;
+  var text=(preset!==undefined?preset:input.value).trim(),img=pendingImage;
+  if(!text&&!img)return;
+  if(!text)text='এই ছবিটা দেখে আমাকে গাইড করুন।';
+  busy=true;sendBtn.disabled=true;
+  add('user',text,img?URL.createObjectURL(img):null);
+  input.value='';input.style.height='auto';clearImage();
+  var out=add('bot','…');
+  try{
+    var payload={messages:history.concat([{role:'user',content:text}])};
+    if(img)payload.image=await toBase64(img);
+    var r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    var data=await r.json();
+    if(!r.ok||!data.text)throw new Error(data.error||'error');
+    out.textContent=data.text;
+    history.push({role:'user',content:text+(img?' [ছবি দেওয়া হয়েছে]':'')},{role:'assistant',content:data.text});
+  }catch(e){out.textContent='দুঃখিত, একটু সমস্যা হয়েছে। আবার চেষ্টা করুন।';}
+  busy=false;sendBtn.disabled=false;chat.scrollTop=chat.scrollHeight;
+}
+</script>
+</body>
+</html>
