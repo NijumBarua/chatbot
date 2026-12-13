@@ -52,7 +52,7 @@ var FEATURES = [
 ];
 var chat=document.getElementById('chat'),input=document.getElementById('input'),sendBtn=document.getElementById('send'),
     fileIn=document.getElementById('file'),preview=document.getElementById('preview'),pimg=document.getElementById('pimg');
-var history=[],pendingImage=null,busy=false;
+var chatHistory=[],pendingImage=null,busy=false;
 
 function add(role,text,imgUrl){
   var d=document.createElement('div');d.className='msg '+(role==='user'?'me':'bot');
@@ -93,14 +93,15 @@ async function send(preset){
   input.value='';input.style.height='auto';clearImage();
   var out=add('bot','…');
   try{
-    var payload={messages:history.concat([{role:'user',content:text}])};
+    var payload={messages:chatHistory.concat([{role:'user',content:text}])};
     if(img)payload.image=await toBase64(img);
     var r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    var data=await r.json();
-    if(!r.ok||!data.text)throw new Error(data.error||'error');
+    var raw=await r.text(),data={};
+    try{data=JSON.parse(raw)}catch(_){}
+    if(!r.ok||!data.text)throw new Error('['+r.status+'] '+(data.error||raw.slice(0,120)||'error'));
     out.textContent=data.text;
-    history.push({role:'user',content:text+(img?' [ছবি দেওয়া হয়েছে]':'')},{role:'assistant',content:data.text});
-  }catch(e){out.textContent='দুঃখিত, একটু সমস্যা হয়েছে। আবার চেষ্টা করুন।';}
+    chatHistory.push({role:'user',content:text+(img?' [ছবি দেওয়া হয়েছে]':'')},{role:'assistant',content:data.text});
+  }catch(e){out.textContent='দুঃখিত, একটু সমস্যা হয়েছে। আবার চেষ্টা করুন।\n(কারণ: '+e.message+')';}
   busy=false;sendBtn.disabled=false;chat.scrollTop=chat.scrollHeight;
 }
 </script>
